@@ -83,25 +83,6 @@ resource "google_secret_manager_secret_version" "admin_auth_token" {
   secret_data = random_password.admin_auth_token.result
 }
 
-resource "google_compute_region_network_endpoint_group" "api" {
-  name                  = "api-rneg-${var.env}"
-  network_endpoint_type = "SERVERLESS"
-  region                = var.region
-
-  cloud_run {
-    service = google_cloud_run_v2_service.api.name
-  }
-}
-
-resource "google_compute_backend_service" "api" {
-  name                  = "api-backend-service-${var.env}"
-  load_balancing_scheme = "EXTERNAL_MANAGED"
-
-  backend {
-    group = google_compute_region_network_endpoint_group.api.id
-  }
-}
-
 # Ingress is open: the API is served straight from Cloud Run through the domain
 # mapping below (no load balancer). Devices authenticate with their JWT, admins
 # with the bearer token.
