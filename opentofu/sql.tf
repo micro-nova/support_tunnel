@@ -27,6 +27,13 @@ resource "google_sql_database_instance" "main" {
       enable_private_path_for_google_cloud_services = true
     }
   }
+
+  # The database is stopped between support sessions to save cost, and started
+  # before one (see README.md, "Running a session"). Leave that switch to the
+  # operator, so `tofu apply` never starts or stops it.
+  lifecycle {
+    ignore_changes = [settings[0].activation_policy]
+  }
 }
 
 resource "google_sql_database" "db" {
