@@ -83,29 +83,13 @@ resource "google_secret_manager_secret_version" "admin_auth_token" {
   secret_data = random_password.admin_auth_token.result
 }
 
-resource "google_compute_region_network_endpoint_group" "api" {
-  name                  = "api-rneg-${var.env}"
-  network_endpoint_type = "SERVERLESS"
-  region                = var.region
-
-  cloud_run {
-    service = google_cloud_run_v2_service.api.name
-  }
-}
-
-resource "google_compute_backend_service" "api" {
-  name                  = "api-backend-service-${var.env}"
-  load_balancing_scheme = "EXTERNAL_MANAGED"
-
-  backend {
-    group = google_compute_region_network_endpoint_group.api.id
-  }
-}
-
+# Ingress is open: the API is served straight from Cloud Run through the domain
+# mapping below (no load balancer). Devices authenticate with their JWT, admins
+# with the bearer token.
 resource "google_cloud_run_v2_service" "api" {
   name         = "api-${var.env}"
   location     = var.region
-  ingress      = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
+  ingress      = "INGRESS_TRAFFIC_ALL"
   launch_stage = "BETA" # permits use of direct VPC networking
 
   template {
@@ -200,4 +184,20 @@ resource "google_cloud_run_v2_service_iam_policy" "noauth" {
   location = google_cloud_run_v2_service.api.location
 
   policy_data = data.google_iam_policy.noauth.policy_data
+}
+
+# The API's public address, support-tunnel.<env>.<domain>, mapped straight to
+# the Cloud Run service. Domain mappings are free, unlike a load balancer. The
+# account applying this must have the domain verified in Google Search Console.
+resource "google_cloud_run_domain_mapping" "api" {
+  name     = "support-tunnel.${var.env}.${var.domain}"
+  location = var.region
+
+  metadata {
+    namespace = data.google_project.project.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.api.name
+  }
 }

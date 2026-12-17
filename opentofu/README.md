@@ -48,7 +48,9 @@ tofu apply
 
 ## notes
 
+* Start the API database before running `tofu plan` or `tofu apply` (see "Running a session" in the top-level README). While it's stopped, the provider can't read the database user, so the plan shows a spurious change to `google_sql_user.user` that would fail to apply. Stop it again afterwards.
+
 Take care creating, deleting and recreating these resources. There are a couple things here:
-* The first deploy of fresh infrastructure will fail due to no image being present in the container repository, and thus the Cloud Run api service not starting. Let it create as much infra as it can, then push an image to the repo (probably by pushing a commit.) Then create a new revision of the Cloud Run service, and run `tofu improt google_cloud_run_v2_service.api $REGION/api-$ENV`, then finally `tofu apply` to complete the rest of the dependent infrastructure - namely load balancers and DNS records.
+* The first deploy of fresh infrastructure will fail due to no image being present in the container repository, and thus the Cloud Run api service not starting. Let it create as much infra as it can, then push an image to the repo (probably by pushing a commit.) Then create a new revision of the Cloud Run service, and run `tofu improt google_cloud_run_v2_service.api $REGION/api-$ENV`, then finally `tofu apply` to complete the rest of the dependent infrastructure - namely the domain mapping and DNS records.
 * IAM Workload Identity Pools and related resources do not actually delete. They enter a soft-deleted state and are permenantly deleted after 30 days. `gcloud` has an `undelete` option for these resources. If you want to briefly disable them, these resources tend to have a `disabled` option.
 * Sometimes the IP address allocation for VPC peering to the SQL DB hangs around even after telling tofu this resource has been deleted. Thus, deleting the VPC or associated networks will fail. Wait a while and try again from the web console - it seems to do a better job cleaning up various resources that tofu isn't aware of.

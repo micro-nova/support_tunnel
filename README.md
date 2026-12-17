@@ -71,6 +71,26 @@ fab command $TUNNEL_ID 'cat /etc/hostname'
 
 The above takes a while. When it completes though, you should be logged in as root on the remote device!
 
+### Running a session (Micro-Nova)
+
+Between sessions the API's database is stopped, so a device can't request a tunnel until it's started. The full flow:
+
+1. **Start the database** (it takes a few minutes):
+   ```
+   gcloud sql instances patch api-prod --activation-policy=ALWAYS --project $GOOGLE_CLOUD_PROJECT
+   ```
+   If a customer pressed the button while it was stopped, their updater showed "failed to request tunnel"; ask them to try again once it's running.
+2. **Ask the customer to request a tunnel**: in the AmpliPi updater, *Request support tunnel*. They send you the tunnel ID and preshared key it shows.
+3. **Connect:** `fab create` with that ID and key, then `fab connect $TUNNEL_ID` (see above).
+4. **Close the session:** `fab stop $TUNNEL_ID`, then `fab gc` to clean up anything expired. Check that no tunnel server is left running; each one is a VM named `support-tunnel-<tunnel id>`:
+   ```
+   gcloud compute instances list --project $GOOGLE_CLOUD_PROJECT
+   ```
+5. **Stop the database:**
+   ```
+   gcloud sql instances patch api-prod --activation-policy=NEVER --project $GOOGLE_CLOUD_PROJECT
+   ```
+
 ## Code structure
 * `api/` - all the API server code
 * `device/` - all the client (ie AmpliPi) code
