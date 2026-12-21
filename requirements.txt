@@ -3,7 +3,6 @@ invoke
 jinja2
 PyNaCl
 fastapi
-PyMySQL
 urllib3
 uvicorn
 pydantic
@@ -19,4 +18,3 @@ sqlmodel==0.0.19
 google-cloud-compute
 cryptography==42.0.8
 google-cloud-secret-manager
-cloud-sql-python-connector[pymysql]

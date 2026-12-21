@@ -7,6 +7,8 @@ jobs:
     steps:
       - uses: actions/checkout@v3
       - uses: chartboost/ruff-action@v1
+        with:
+          version: 0.17.8
   mypy:
     needs: ruff
     runs-on: ubuntu-22.04 # 24.04 does not have Python 3.7

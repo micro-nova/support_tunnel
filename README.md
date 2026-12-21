@@ -7,6 +7,7 @@ It uses a couple of technologies:
 * [Invoke](https://www.pyinvoke.org/) - used to run commands on localhost
 * [SQLModel](https://sqlmodel.tiangolo.com/) - a nice ORM from [tiangolo](https://github.com/tiangolo), built on [Pydantic](https://docs.pydantic.dev/latest/) and [SQLAlchemy](https://www.sqlalchemy.org/)
 * [FastAPI](https://fastapi.tiangolo.com/) - a nice web framework from [tiangolo](https://github.com/tiangolo)
+* [Firestore](https://cloud.google.com/firestore) - where the API keeps its tunnel records
 
 ## How to use this
 
@@ -71,9 +72,21 @@ fab command $TUNNEL_ID 'cat /etc/hostname'
 
 The above takes a while. When it completes though, you should be logged in as root on the remote device!
 
+### Running a session (Micro-Nova)
+
+The API is always available, so a customer can request a tunnel at any time. The full flow:
+
+1. **Ask the customer to request a tunnel**: in the AmpliPi updater, *Request support tunnel*. They send you the tunnel ID and preshared key it shows.
+2. **Connect:** `fab create` with that ID and key, then `fab connect $TUNNEL_ID` (see above).
+3. **Close the session:** `fab stop $TUNNEL_ID`, then `fab gc`, which marks expired tunnels closed and deletes any tunnel server whose tunnel is closed. Each server is a VM named `support-tunnel-<tunnel id>`; to check none is left running:
+   ```
+   gcloud compute instances list --project $GOOGLE_CLOUD_PROJECT
+   ```
+   A server that's missed is deleted automatically a day after its tunnel expires.
+
 ## Code structure
 * `api/` - all the API server code
 * `device/` - all the client (ie AmpliPi) code
 * `admin/` - all the launched tunnel server code
 * `common/` - code that is shared, notably data models
-* `opentofu/` - code to deploy the API server, LB, network, etc in Google Cloud Platform using OpenTofu
+* `opentofu/` - code to deploy the API server, its database, network, etc in Google Cloud Platform using OpenTofu

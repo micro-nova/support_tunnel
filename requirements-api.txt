@@ -1,0 +1,3 @@
+# The API server's dependencies. Kept out of requirements.txt, which AmpliPi units also install.
+-r requirements.txt
+google-cloud-firestore
