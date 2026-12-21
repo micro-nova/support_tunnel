@@ -9,7 +9,7 @@ from google.cloud import compute_v1
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from common.util import project_id
-from common.constants import INSTANCE_NAME_PREFIX
+from common.constants import INSTANCE_NAME_PREFIX, TUNNEL_EXPIRY_MINS
 
 ZONE = getenv("ZONE", "us-central1-b")
 REGION = ZONE[0:-2]
@@ -82,9 +82,6 @@ def _ts_instance_metadata():
 
 def create_ts_instance(tunnel_id: UUID4) -> compute_v1.Instance:
     """ Handles creating a tunnel server. """
-    # TODO: set up automatic termination.. maybe? or something more sophisticated
-    # https://cloud.google.com/compute/docs/instances/limit-vm-runtime#gcloud_1
-
     instance_client = compute_v1.InstancesClient()
 
     logging.debug(f"creating ts instance for tunnel id {tunnel_id}")
@@ -97,6 +94,12 @@ def create_ts_instance(tunnel_id: UUID4) -> compute_v1.Instance:
     i.machine_type = f"zones/{ZONE}/machineTypes/{get_instance_size()}"
     i.metadata = _ts_instance_metadata()
     i.tags = compute_v1.types.Tags(items=["support-tunnel"]) # applies fw rule allowing 22 inbound
+    # Compute Engine deletes the server (and its auto-delete disk) a day past the tunnel's own
+    # expiry, so a forgotten `fab stop`/`fab gc` can't leave one running.
+    i.scheduling = compute_v1.Scheduling(
+        max_run_duration=compute_v1.Duration(seconds=TUNNEL_EXPIRY_MINS * 60 + 24 * 3600),
+        instance_termination_action="DELETE",
+    )
 
     # create the request
     req = compute_v1.InsertInstanceRequest()

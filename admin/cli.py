@@ -7,7 +7,7 @@ from os import getenv
 from uuid import UUID
 from time import sleep
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 
 from pydantic import UUID4
@@ -200,7 +200,10 @@ def gc(c):
 
     # find all things expired but not stopped, and stop them
     for t in all_tunnels:
-        if datetime.fromisoformat(t['expires']) < datetime.now() and t['state'] not in [TunnelState.completed, TunnelState.timedout]:
+        expires = datetime.fromisoformat(t['expires'])
+        if expires.tzinfo is None:  # records from before the API stored timezones are UTC
+            expires = expires.replace(tzinfo=timezone.utc)
+        if expires < datetime.now(timezone.utc) and t['state'] not in [TunnelState.completed, TunnelState.timedout]:
             print(
                 f"tunnel {t['tunnel_id']} expired {t['expires']}; updating API.")
             api.delete(

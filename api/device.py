@@ -3,16 +3,14 @@ import logging
 
 from os import getenv
 from uuid import UUID
-from datetime import datetime
 
 from fastapi import Depends, APIRouter, HTTPException, status
 from fastapi.security import OAuth2AuthorizationCodeBearer
 from pydantic import UUID4
-from sqlmodel import Session
 from jose import JWTError, jwt
 
-from api.utils import get_tunnel
-from api.models import engine, Tunnel
+from api.store import get_tunnel, save_tunnel
+from api.models import Tunnel, utc_now
 from common.util import expiry_datetime
 from common.models import TunnelServerLaunchDetailsResponse, TunnelRequest, Token, TunnelRequestTokenData, TunnelState, DeviceTunnelLaunchDetails
 
@@ -74,10 +72,8 @@ def request_tunnel(req: TunnelRequest) -> Token:
     """
     t = Tunnel(tunnel_id=uuid.uuid4(), **req.dict())
     token = create_oauth_token(t.tunnel_id)
-    with Session(engine) as sesh:
-        sesh.add(t)
-        sesh.commit()
-        return Token(access_token=token, token_type="bearer")
+    save_tunnel(t)
+    return Token(access_token=token, token_type="bearer")
 
 # step #5
 
@@ -89,9 +85,8 @@ def get_tunnel_details(tunnel_id: UUID4 = Depends(get_tunnel_id)) -> TunnelServe
       * tunnel public ip
       * a support-locked secretbox containing an ssh authorized_keys entry
     """
-    with Session(engine) as sesh:
-        t = get_tunnel(tunnel_id, sesh)
-        return TunnelServerLaunchDetailsResponse(**t.dict())
+    t = get_tunnel(tunnel_id)
+    return TunnelServerLaunchDetailsResponse(**t.dict())
 
 # step #7
 
@@ -99,13 +94,11 @@ def get_tunnel_details(tunnel_id: UUID4 = Depends(get_tunnel_id)) -> TunnelServe
 @device.post('/tunnel/details')
 def set_tunnel_details_from_device(req: DeviceTunnelLaunchDetails, tunnel_id: UUID4 = Depends(get_tunnel_id)):
     """ This endpoint consumes and stores support_user details and tunnel state, sent by device """
-    with Session(engine) as sesh:
-        t = get_tunnel(tunnel_id, sesh)
-        assert t.state == TunnelState.started
-        t.support_user = req.support_user
-        t.state = TunnelState.running
-        sesh.add(t)
-        sesh.commit()
+    t = get_tunnel(tunnel_id)
+    assert t.state == TunnelState.started
+    t.support_user = req.support_user
+    t.state = TunnelState.running
+    save_tunnel(t)
 
 
 @device.delete('/tunnel/delete')
@@ -121,9 +114,7 @@ def stop_tunnel(tunnel_id: UUID4 = Depends(get_tunnel_id)):
 
     # TODO: allow a device to set more than just a completed state - for example,
     # if it caught its own timedout sooner than we did.
-    with Session(engine) as sesh:
-        t = get_tunnel(tunnel_id, sesh)
-        t.state = TunnelState.completed
-        t.stopped_at = datetime.now()
-        sesh.add(t)
-        sesh.commit()
+    t = get_tunnel(tunnel_id)
+    t.state = TunnelState.completed
+    t.stopped_at = utc_now()
+    save_tunnel(t)
